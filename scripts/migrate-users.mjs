@@ -30,8 +30,13 @@ function loadEnvFile(filename) {
 
 loadEnvFile(".env.local");
 loadEnvFile(".env");
+loadEnvFile(".env.production");
+loadEnvFile(".env.development");
+loadEnvFile(".env.local.example");
 const DB_PASSWORD = process.env.SUPABASE_DB_PASSWORD;
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_URL =
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://dmqcuncnfvvwycymeltd.supabase.co";
 
 const USERS = [
   { email: "admin@posmariekay.com", password: "SandyAdmin123!", role: "Administradora" },

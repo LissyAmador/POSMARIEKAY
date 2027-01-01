@@ -15,7 +15,8 @@ export function getPgConnectionString() {
 
   const projectRef = url.replace("https://", "").replace(".supabase.co", "");
   const encoded = encodeURIComponent(password);
-  const poolerHost = process.env.SUPABASE_POOLER_HOST;
+  const poolerHost =
+    process.env.SUPABASE_POOLER_HOST || "aws-2-us-east-1.pooler.supabase.com";
 
   if (poolerHost) {
     return `postgresql://postgres.${projectRef}:${encoded}@${poolerHost}:5432/postgres`;

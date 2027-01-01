@@ -33,10 +33,17 @@ function loadEnvFile(filename) {
 
 loadEnvFile(".env.local");
 loadEnvFile(".env");
+loadEnvFile(".env.production");
+loadEnvFile(".env.development");
+loadEnvFile(".env.local.example");
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_URL =
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://dmqcuncnfvvwycymeltd.supabase.co";
 const SUPABASE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  "sb_publishable_LZIedIMxZu4qB1lXVrzoqA_y5hjE0Xt";
 const DB_PASSWORD = process.env.SUPABASE_DB_PASSWORD;
 
 const SANDY_USERS = [
