@@ -77,15 +77,17 @@ export function validateCategoryAttributes(categoryName, attributes = {}) {
 
 export function formatAttributesSummary(categoryName, attributes = {}) {
   const schema = getCategoryAttributeSchema(categoryName);
-  if (!schema.length) return "";
-  return schema
-    .map((f) => {
-      const val = attributes[f.key];
-      if (!val) return null;
-      return `${f.label}: ${val}`;
-    })
-    .filter(Boolean)
-    .join(" · ");
+  if (schema.length) {
+    return schema
+      .map((f) => {
+        const val = attributes[f.key];
+        if (!val) return null;
+        return `${f.label}: ${val}`;
+      })
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return String(attributes?.detalle || "").trim();
 }
 
 export function productMatchesSearch(product, search) {

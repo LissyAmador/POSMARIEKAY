@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
+import { getPgConnectionString } from "./db-connection.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -35,9 +36,8 @@ async function main() {
 
   const pg = (await import("pg")).default;
   const sql = fs.readFileSync(path.join(ROOT, "supabase", "fix-auth-users.sql"), "utf8");
-  const projectRef = SUPABASE_URL.replace("https://", "").replace(".supabase.co", "");
   const client = new pg.Client({
-    connectionString: `postgresql://postgres:${encodeURIComponent(DB_PASSWORD)}@db.${projectRef}.supabase.co:5432/postgres`,
+    connectionString: getPgConnectionString(),
     ssl: { rejectUnauthorized: false },
   });
   await client.connect();

@@ -5,13 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/src/components/Sidebar";
 import BranchSelector from "@/src/components/BranchSelector";
 import ExpirationAlertBanner from "@/src/components/ExpirationAlertBanner";
+import PendingOrdersBanner from "@/src/components/PendingOrdersBanner";
 import { CurrencyProvider } from "@/src/hooks/useCurrency";
 import { BranchProvider } from "@/src/hooks/useBranchContext";
 import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { usePermissions } from "@/src/hooks/usePermissions";
+import { PendingWebOrdersProvider } from "@/src/hooks/usePendingWebOrders";
 
 const ROUTE_PERMISSIONS = {
   "/dashboard/pos": "pos.vender",
+  "/dashboard/pedidos": "pos.vender",
   "/dashboard/inventario": "inventario.gestionar",
   "/dashboard/caja": "caja.gestionar",
   "/dashboard/creditos": "creditos.gestionar",
@@ -65,14 +68,17 @@ export default function DashboardLayout({ children }) {
   return (
     <CurrencyProvider>
       <BranchProvider>
-        <div className="min-h-screen bg-slate-50">
-          <Sidebar tenant={tenant} profile={profile} />
-          <main className="ml-64 min-h-screen p-8">
-            <BranchSelector />
-            <ExpirationAlertBanner />
-            {children}
-          </main>
-        </div>
+        <PendingWebOrdersProvider>
+          <div className="min-h-screen bg-slate-50">
+            <Sidebar tenant={tenant} profile={profile} />
+            <main className="ml-64 min-h-screen p-8">
+              <BranchSelector />
+              <PendingOrdersBanner />
+              <ExpirationAlertBanner />
+              {children}
+            </main>
+          </div>
+        </PendingWebOrdersProvider>
       </BranchProvider>
     </CurrencyProvider>
   );

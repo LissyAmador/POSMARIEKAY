@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "POS SaaS Multi-tenant",
-  description: "Sistema de punto de venta multi-tenant",
+  title: "Sandy — Tienda y punto de venta",
+  description: "Catálogo público y sistema de punto de venta",
 };
 
 export default function RootLayout({ children }) {

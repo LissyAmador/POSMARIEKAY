@@ -1,5 +1,8 @@
+import { getSupabaseUrl } from "./supabase-config";
+
 export function isDemoMode() {
   if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return true;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === "false") return false;
+  const url = getSupabaseUrl();
   return !url || url === "https://placeholder.supabase.co";
 }

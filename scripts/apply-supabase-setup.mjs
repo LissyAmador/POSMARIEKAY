@@ -12,6 +12,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
+import { getPgConnectionString } from "./db-connection.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -88,13 +89,12 @@ async function applySqlWithPg() {
     pg = (await import("pg")).default;
   }
 
-  const projectRef = SUPABASE_URL.replace("https://", "").replace(".supabase.co", "");
-  const connectionString = `postgresql://postgres:${encodeURIComponent(DB_PASSWORD)}@db.${projectRef}.supabase.co:5432/postgres`;
+  const connectionString = getPgConnectionString();
 
   const client = new pg.Client({ connectionString, ssl: { rejectUnauthorized: false } });
   await client.connect();
 
-  const files = ["schema.sql", "extensions.sql", "seed-sandy.sql"];
+  const files = ["schema.sql", "extensions.sql", "seed-sandy.sql", "seed-users.sql", "fix-auth-users.sql", "public-store.sql", "public-store-tracking.sql", "public-store-branches.sql", "branch-logo-and-catalog.sql"];
   for (const file of files) {
     console.log(`Ejecutando ${file}...`);
     const sql = readSql(file);

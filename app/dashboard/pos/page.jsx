@@ -11,6 +11,7 @@ import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { useBranch } from "@/src/hooks/useBranchContext";
 import { useCurrency } from "@/src/hooks/useCurrency";
 import Receipt from "@/src/components/Receipt";
+import ProductImage from "@/src/components/ProductImage";
 import {
   CARD_FEE_RATE,
   productMatchesSearch,
@@ -118,6 +119,7 @@ export default function POSPage() {
           maxStock: product.stock,
           category_name: product.category_name,
           attributes: product.attributes,
+          image_url: product.image_url || "",
         },
       ];
     });
@@ -304,6 +306,12 @@ export default function POSPage() {
                       onClick={() => addToCart(product)}
                       className="rounded-xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200 transition hover:ring-indigo-300 hover:shadow-md"
                     >
+                      <ProductImage
+                        src={product.image_url}
+                        name={product.name}
+                        size="card"
+                        className="mb-3"
+                      />
                       <p className="font-semibold text-slate-900">{product.name}</p>
                       <p className="text-xs text-slate-500">{product.presentation_name}</p>
                       {formatAttributesSummary(product.category_name, product.attributes) && (
@@ -347,6 +355,7 @@ export default function POSPage() {
                   key={item.product_id}
                   className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3"
                 >
+                  <ProductImage src={item.image_url} name={item.name} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{item.name}</p>
                     <p className="text-xs text-slate-400">

@@ -6,10 +6,12 @@ import { auth, isDemoMode } from "@/src/lib/pos-api";
 import { useCurrency } from "@/src/hooks/useCurrency";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { useBranch } from "@/src/hooks/useBranchContext";
+import { usePendingWebOrders } from "@/src/hooks/usePendingWebOrders";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: "📊" },
   { href: "/dashboard/pos", label: "POS", icon: "🛒", perm: "pos.vender" },
+  { href: "/dashboard/pedidos", label: "Pedidos web", icon: "🛍️", perm: "pos.vender" },
   {
     href: "/dashboard/inventario",
     label: "Inventario",
@@ -57,6 +59,7 @@ export default function Sidebar({ tenant, profile }) {
   const { currency, setCurrency, currencies } = useCurrency();
   const { can } = usePermissions();
   const { activeBranch } = useBranch();
+  const { count: pendingOrders } = usePendingWebOrders();
 
   async function handleLogout() {
     await auth.signOut();
@@ -96,7 +99,12 @@ export default function Sidebar({ tenant, profile }) {
               }`}
             >
               <span>{item.icon}</span>
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              {item.href === "/dashboard/pedidos" && pendingOrders > 0 && (
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-indigo-950">
+                  {pendingOrders}
+                </span>
+              )}
             </Link>
           );
         })}

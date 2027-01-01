@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { auth, isDemoMode } from "@/src/lib/pos-api";
 
@@ -151,6 +152,12 @@ export default function LoginPage() {
           <p className="mt-1 text-sm text-slate-500">
             Sistema multi-tenant de punto de venta
           </p>
+          <Link
+            href="/"
+            className="mt-3 inline-block text-sm font-semibold text-indigo-600 hover:text-indigo-700"
+          >
+            Ver tienda pública
+          </Link>
           {demo && (
             <span className="mt-3 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
               Modo demostración — datos de prueba incluidos

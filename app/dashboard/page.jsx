@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { getDashboardStats, getExpirationAlerts } from "@/src/lib/pos-api";
+import { usePendingWebOrders } from "@/src/hooks/usePendingWebOrders";
 import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { useBranch } from "@/src/hooks/useBranchContext";
 import { useCurrency } from "@/src/hooks/useCurrency";
@@ -10,6 +12,7 @@ export default function DashboardPage() {
   const { tenant, profile } = useUserProfile();
   const { activeBranch: branch } = useBranch();
   const { formatMoney } = useCurrency();
+  const { count: pendingWebOrders } = usePendingWebOrders();
   const [stats, setStats] = useState({
     products: 0,
     salesToday: 0,
@@ -41,6 +44,12 @@ export default function DashboardPage() {
     { label: "Ventas hoy", value: stats.salesToday, color: "bg-emerald-500" },
     { label: "Ingresos hoy", value: formatMoney(stats.revenueToday), color: "bg-violet-500" },
     { label: "Créditos pendientes", value: stats.pendingCredits, color: "bg-amber-500" },
+    {
+      label: "Pedidos web pendientes",
+      value: pendingWebOrders,
+      color: "bg-orange-500",
+      href: "/dashboard/pedidos",
+    },
   ];
 
   const expiringSoon = expiryAlerts.filter((a) => a.status === "expiring_soon");
@@ -75,19 +84,25 @@ export default function DashboardPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((card) => (
-            <div
-              key={card.label}
-              className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200"
-            >
-              <div className={`h-1 ${card.color}`} />
-              <div className="p-5">
-                <p className="text-sm text-slate-500">{card.label}</p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">{card.value}</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {cards.map((card) => {
+            const content = (
+              <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
+                <div className={`h-1 ${card.color}`} />
+                <div className="p-5">
+                  <p className="text-sm text-slate-500">{card.label}</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900">{card.value}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+            return card.href ? (
+              <Link key={card.label} href={card.href}>
+                {content}
+              </Link>
+            ) : (
+              <div key={card.label}>{content}</div>
+            );
+          })}
         </div>
       )}
 

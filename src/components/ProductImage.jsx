@@ -11,6 +11,7 @@ export default function ProductImage({
     md: "h-16 w-16",
     lg: "h-24 w-24",
     xl: "h-32 w-32",
+    card: "h-28 w-full",
   };
 
   const initial = (name || "?").charAt(0).toUpperCase();

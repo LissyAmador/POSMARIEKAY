@@ -1758,15 +1758,14 @@ BEGIN
     updated_at = NOW();
 
   INSERT INTO auth.identities (
-    provider_id, user_id, identity_data, provider, email, last_sign_in_at, created_at, updated_at
+    provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
   ) VALUES (
     v_email, v_user_id,
     jsonb_build_object('sub', v_user_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false),
-    'email', v_email, NOW(), NOW(), NOW()
+    'email', NOW(), NOW(), NOW()
   )
   ON CONFLICT (provider_id, provider) DO UPDATE SET
     identity_data = EXCLUDED.identity_data,
-    email = EXCLUDED.email,
     updated_at = NOW();
 
   PERFORM public.link_sandy_user(
@@ -1806,15 +1805,14 @@ BEGIN
     updated_at = NOW();
 
   INSERT INTO auth.identities (
-    provider_id, user_id, identity_data, provider, email, last_sign_in_at, created_at, updated_at
+    provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
   ) VALUES (
     v_email, v_user_id,
     jsonb_build_object('sub', v_user_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false),
-    'email', v_email, NOW(), NOW(), NOW()
+    'email', NOW(), NOW(), NOW()
   )
   ON CONFLICT (provider_id, provider) DO UPDATE SET
     identity_data = EXCLUDED.identity_data,
-    email = EXCLUDED.email,
     updated_at = NOW();
 
   PERFORM public.link_sandy_user(
@@ -1854,15 +1852,14 @@ BEGIN
     updated_at = NOW();
 
   INSERT INTO auth.identities (
-    provider_id, user_id, identity_data, provider, email, last_sign_in_at, created_at, updated_at
+    provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
   ) VALUES (
     v_email, v_user_id,
     jsonb_build_object('sub', v_user_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false),
-    'email', v_email, NOW(), NOW(), NOW()
+    'email', NOW(), NOW(), NOW()
   )
   ON CONFLICT (provider_id, provider) DO UPDATE SET
     identity_data = EXCLUDED.identity_data,
-    email = EXCLUDED.email,
     updated_at = NOW();
 
   PERFORM public.link_sandy_user(

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useUserProfile } from "./useUserProfile";
 import { getTenantBranches } from "@/src/lib/pos-api";
 
@@ -43,6 +43,13 @@ export function BranchProvider({ children }) {
     };
   }, [profile?.tenant_id]);
 
+  const reloadBranches = useCallback(async () => {
+    if (!profile?.tenant_id) return [];
+    const { data } = await getTenantBranches(profile.tenant_id);
+    setBranches(data || []);
+    return data || [];
+  }, [profile?.tenant_id]);
+
   useEffect(() => {
     if (profileLoading || loading || !profile) return;
 
@@ -79,8 +86,9 @@ export function BranchProvider({ children }) {
       canSwitchBranch,
       homeBranch: homeBranch || branches.find((b) => b.id === profile?.branch_id),
       branchLoading: profileLoading || loading,
+      reloadBranches,
     }),
-    [activeBranch, branches, canSwitchBranch, homeBranch, profile, profileLoading, loading]
+    [activeBranch, branches, canSwitchBranch, homeBranch, profile, profileLoading, loading, reloadBranches]
   );
 
   return <BranchContext.Provider value={value}>{children}</BranchContext.Provider>;

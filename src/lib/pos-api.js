@@ -105,6 +105,68 @@ export async function getUserProfile(userId) {
   };
 }
 
+export async function createBranch({ tenantId, name, address, logoUrl }) {
+  const branchName = name?.trim();
+  if (!branchName) return { data: null, error: { message: "Ingresa el nombre de la sucursal." } };
+
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    const { slugifyBranchName } = await import("./public-store-api");
+    let slug = slugifyBranchName(branchName);
+    let n = 1;
+    while ((store.branches || []).some((b) => b.tenant_id === tenantId && b.public_slug === slug)) {
+      n += 1;
+      slug = `${slugifyBranchName(branchName)}-${n}`;
+    }
+    const branch = {
+      id: uuid(),
+      tenant_id: tenantId,
+      name: branchName,
+      address: address?.trim() || "",
+      public_slug: slug,
+      logo_url: logoUrl || null,
+    };
+    updateDemoStore((data) => ({
+      ...data,
+      branches: [...(data.branches || []), branch],
+    }));
+    return { data: branch, error: null };
+  }
+
+  const { data: branch, error } = await supabase
+    .from("branches")
+    .insert({
+      tenant_id: tenantId,
+      name: branchName,
+      address: address?.trim() || "",
+      logo_url: logoUrl || null,
+    })
+    .select()
+    .single();
+
+  if (error) return { data: null, error };
+  return { data: branch, error: null };
+}
+
+export async function updateBranchLogo(branchId, logoUrl) {
+  if (isDemoMode()) {
+    updateDemoStore((data) => ({
+      ...data,
+      branches: (data.branches || []).map((branch) =>
+        branch.id === branchId ? { ...branch, logo_url: logoUrl || null } : branch
+      ),
+    }));
+    return { error: null };
+  }
+
+  const { error } = await supabase
+    .from("branches")
+    .update({ logo_url: logoUrl || null })
+    .eq("id", branchId);
+
+  return { error };
+}
+
 export async function getTenantBranches(tenantId) {
   if (isDemoMode()) {
     const store = getDemoStore();
@@ -427,7 +489,13 @@ export async function getInventoryProducts(tenantId, branchId) {
   if (isDemoMode()) {
     const store = getDemoStore();
     const products = store.products
-      .filter((p) => p.tenant_id === tenantId)
+      .filter(
+        (p) =>
+          p.tenant_id === tenantId &&
+          (store.inventory || []).some(
+            (row) => row.product_id === p.id && row.branch_id === branchId
+          )
+      )
       .map((p) => enrichProduct(store, p, branchId))
       .sort((a, b) => {
         const catA = a.category?.name || "";
@@ -568,6 +636,25 @@ export async function saveProduct({
   });
 
   return { error: invError };
+}
+
+export async function updateProductImage(productId, imageUrl) {
+  if (isDemoMode()) {
+    updateDemoStore((data) => ({
+      ...data,
+      products: data.products.map((product) =>
+        product.id === productId ? { ...product, image_url: imageUrl || null } : product
+      ),
+    }));
+    return { error: null };
+  }
+
+  const { error } = await supabase
+    .from("products")
+    .update({ image_url: imageUrl || null })
+    .eq("id", productId);
+
+  return { error };
 }
 
 export async function deleteProduct(productId) {

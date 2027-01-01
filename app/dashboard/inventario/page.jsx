@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   getInventoryProducts,
   saveProduct,
+  updateProductImage,
   deleteProduct,
   getCategories,
   saveCategory,
@@ -13,6 +14,8 @@ import {
   deletePresentation,
 } from "@/src/lib/pos-api";
 import { generateSku, generateBarcode } from "@/src/lib/product-codes";
+import { readProductImageAsDataUrl } from "@/src/lib/image-utils";
+import ProductImage from "@/src/components/ProductImage";
 import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { useBranch } from "@/src/hooks/useBranchContext";
 import { useCurrency } from "@/src/hooks/useCurrency";
@@ -44,6 +47,7 @@ const emptyProduct = {
   price: "",
   cost: "",
   stock: "",
+  image_url: "",
   attributes: {},
 };
 
@@ -148,6 +152,7 @@ export default function InventarioPage() {
       price: String(product.price),
       cost: String(product.cost),
       stock: String(product.stock),
+      image_url: product.image_url || "",
       attributes: product.attributes || {},
     });
     setPreviewCodes({ sku: product.sku || "", barcode: product.barcode || "" });
@@ -187,6 +192,7 @@ export default function InventarioPage() {
       cost: parseFloat(form.cost) || 0,
       currency,
       attributes: form.attributes || {},
+      image_url: form.image_url || null,
     };
     const stock = parseInt(form.stock, 10) || 0;
 
@@ -204,6 +210,25 @@ export default function InventarioPage() {
       setMessage({ type: "success", text: editing ? "Producto actualizado." : "Producto creado." });
       setShowForm(false);
       await loadAll();
+    }
+    setSaving(false);
+  }
+
+  async function handleQuickPhoto(product, file) {
+    if (!file) return;
+    setSaving(true);
+    setMessage({ type: "", text: "" });
+    try {
+      const imageUrl = await readProductImageAsDataUrl(file);
+      const { error } = await updateProductImage(product.id, imageUrl);
+      if (error) {
+        setMessage({ type: "error", text: error.message });
+      } else {
+        setMessage({ type: "success", text: `Foto actualizada: ${product.name}` });
+        await loadAll();
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: error.message });
     }
     setSaving(false);
   }
@@ -421,7 +446,13 @@ export default function InventarioPage() {
                         return (
                         <tr key={product.id} className="hover:bg-slate-50">
                           <td className="px-4 py-3">
-                            <div>
+                            <div className="flex items-center gap-3">
+                              <ProductImage
+                                src={product.image_url}
+                                name={product.name}
+                                size="sm"
+                              />
+                              <div>
                               <span className="font-medium text-slate-900">
                                 {product.name}
                               </span>
@@ -435,6 +466,7 @@ export default function InventarioPage() {
                                     Vencido
                                   </span>
                                 )}
+                              </div>
                             </div>
                           </td>
                           <td className="px-4 py-3 text-slate-500">
@@ -484,6 +516,20 @@ export default function InventarioPage() {
                             >
                               Editar
                             </button>
+                            <label className="mr-2 cursor-pointer text-indigo-600 hover:underline">
+                              Foto
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                disabled={saving}
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  event.target.value = "";
+                                  handleQuickPhoto(product, file);
+                                }}
+                              />
+                            </label>
                             {profile?.role === "admin_org" && (
                               <button
                                 onClick={async () => {
@@ -628,6 +674,43 @@ function ProductForm({
         {editing ? "Editar producto" : "Nuevo producto"}
       </h2>
       <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="mb-1 block text-sm font-medium">Fotografía del producto</label>
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <ProductImage src={form.image_url} name={form.name} size="lg" />
+            <div className="min-w-[180px] flex-1">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  try {
+                    const imageUrl = await readProductImageAsDataUrl(file);
+                    setForm((prev) => ({ ...prev, image_url: imageUrl }));
+                  } catch (error) {
+                    window.alert(error.message);
+                  }
+                }}
+                className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Esta foto se verá en inventario, ventas y la tienda pública.
+              </p>
+              {form.image_url && (
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, image_url: "" }))}
+                  className="mt-2 text-xs font-semibold text-red-600 hover:underline"
+                >
+                  Quitar foto
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-medium">Nombre *</label>
           <input

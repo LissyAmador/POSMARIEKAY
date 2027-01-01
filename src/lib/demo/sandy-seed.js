@@ -163,12 +163,14 @@ export function createSandyBundle(now = new Date()) {
         tenant_id: SANDY_TENANT_ID,
         name: "Sandy — María",
         address: "Zona 10, Guatemala",
+        public_slug: "maria",
       },
       {
         id: SANDY_BRANCH_LAURA_ID,
         tenant_id: SANDY_TENANT_ID,
         name: "Sandy — Laura",
         address: "Mixco, Guatemala",
+        public_slug: "laura",
       },
     ],
     roles: [

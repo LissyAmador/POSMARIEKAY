@@ -11,6 +11,7 @@ import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { useBranch } from "@/src/hooks/useBranchContext";
 import { useCurrency } from "@/src/hooks/useCurrency";
 import { formatDateTime } from "@/src/lib/report-utils";
+import ProductImage from "@/src/components/ProductImage";
 
 export default function IntercambiosPage() {
   const { profile } = useUserProfile();
@@ -176,6 +177,23 @@ export default function IntercambiosPage() {
                     ))}
                   </select>
                 </div>
+                {selectedProduct && (
+                  <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3">
+                    <ProductImage
+                      src={selectedProduct.image_url}
+                      name={selectedProduct.name}
+                      size="md"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {selectedProduct.name}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Stock: {selectedProduct.stock}
+                      </p>
+                    </div>
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block text-sm font-medium">Cantidad</label>
                   <input
