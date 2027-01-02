@@ -638,12 +638,15 @@ export async function saveProduct({
   return { error: invError };
 }
 
-export async function updateProductImage(productId, imageUrl) {
+export async function updateProductImage(productId, imageUrl, imageUrls) {
+  const urls = Array.isArray(imageUrls) ? imageUrls : imageUrl ? [imageUrl] : [];
   if (isDemoMode()) {
     updateDemoStore((data) => ({
       ...data,
       products: data.products.map((product) =>
-        product.id === productId ? { ...product, image_url: imageUrl || null } : product
+        product.id === productId
+          ? { ...product, image_url: urls[0] || null, image_urls: urls }
+          : product
       ),
     }));
     return { error: null };
@@ -651,7 +654,7 @@ export async function updateProductImage(productId, imageUrl) {
 
   const { error } = await supabase
     .from("products")
-    .update({ image_url: imageUrl || null })
+    .update({ image_url: urls[0] || null, image_urls: urls })
     .eq("id", productId);
 
   return { error };

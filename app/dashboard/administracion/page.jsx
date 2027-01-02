@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import {
@@ -15,6 +14,8 @@ import {
   getAdminUsers,
   saveAdminUser,
   deleteAdminUser,
+  getStoreSettings,
+  saveStoreSettings,
 } from "@/src/lib/admin-api";
 import { getDemoStore } from "@/src/lib/demo/store";
 import { groupPermissionsByModule } from "@/src/lib/permissions";
@@ -24,10 +25,10 @@ const TABS = [
   { id: "roles", label: "Roles", perm: "admin.roles" },
   { id: "permisos", label: "Permisos", perm: "admin.permisos" },
   { id: "usuarios", label: "Usuarios", perm: "admin.usuarios" },
+  { id: "tienda", label: "Tienda y avisos", perm: "admin.access" },
 ];
 
 export default function AdministracionPage() {
-  const router = useRouter();
   const { profile } = useUserProfile();
   const { can, isAdmin } = usePermissions();
 
@@ -60,12 +61,24 @@ export default function AdministracionPage() {
     role_id: "",
     active: true,
   });
+  const [storeSettings, setStoreSettings] = useState({
+    bank_name: "",
+    bank_account: "",
+    bank_holder: "",
+    notify_email: "",
+    notify_whatsapp: "",
+    notify_telegram_chat: "",
+    telegram_bot_token: "",
+    whatsapp_api_key: "",
+  });
 
   const isSuperAdmin = profile?.role === "super_admin";
   const visibleTabs = TABS.filter((t) => can(t.perm));
 
   const branchesForTenant = useMemo(() => {
     if (!userForm.tenant_id) return [];
+    const org = orgs.find((item) => item.id === userForm.tenant_id);
+    if (org?.branches?.length) return org.branches;
     const store = getDemoStore();
     return store.branches.filter((b) => b.tenant_id === userForm.tenant_id);
   }, [userForm.tenant_id, orgs, users]);
@@ -77,14 +90,10 @@ export default function AdministracionPage() {
 
   useEffect(() => {
     if (!profile) return;
-    if (!isAdmin) {
-      router.replace("/dashboard");
-      return;
-    }
     if (visibleTabs.length && !tab) {
       setTab(visibleTabs[0].id);
     }
-  }, [profile, isAdmin, visibleTabs, tab, router]);
+  }, [profile, visibleTabs, tab]);
 
   async function loadAll() {
     if (!profile) return;
@@ -92,24 +101,31 @@ export default function AdministracionPage() {
 
     const tenantFilter = isSuperAdmin ? null : profile.tenant_id;
 
-    const [orgRes, roleRes, userRes, permRes] = await Promise.all([
-      getOrganizations(),
-      getRoles(profile.tenant_id),
-      getAdminUsers(tenantFilter),
-      getPermissionsCatalog(),
-    ]);
+    try {
+      const [orgRes, roleRes, userRes, permRes] = await Promise.all([
+        getOrganizations(),
+        getRoles(profile.tenant_id),
+        getAdminUsers(tenantFilter),
+        getPermissionsCatalog(),
+      ]);
 
-    let orgList = orgRes.data || [];
-    if (!isSuperAdmin) {
-      orgList = orgList.filter((o) => o.id === profile.tenant_id);
+      let orgList = orgRes.data || [];
+      if (!isSuperAdmin) {
+        orgList = orgList.filter((o) => o.id === profile.tenant_id);
+      }
+
+      setOrgs(orgList);
+      setRoles(roleRes.data || []);
+      setUsers(userRes.data || []);
+      const settingsRes = await getStoreSettings(profile.tenant_id);
+      setStoreSettings((current) => ({ ...current, ...(settingsRes.data || {}) }));
+      setPermCatalog(permRes.data || []);
+      setPermGrouped(permRes.grouped || groupPermissionsByModule());
+    } catch (error) {
+      flash("error", error.message || "No se pudo cargar la administración.");
+    } finally {
+      setLoading(false);
     }
-
-    setOrgs(orgList);
-    setRoles(roleRes.data || []);
-    setUsers(userRes.data || []);
-    setPermCatalog(permRes.data || []);
-    setPermGrouped(permRes.grouped || groupPermissionsByModule());
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -710,7 +726,7 @@ export default function AdministracionPage() {
                       <th className="pb-2 font-medium">Nombre</th>
                       <th className="pb-2 font-medium">Correo</th>
                       <th className="pb-2 font-medium">Rol</th>
-                      <th className="pb-2 font-medium">Organización</th>
+                      <th className="pb-2 font-medium">Sucursal</th>
                       <th className="pb-2 font-medium">Estado</th>
                       <th className="pb-2 font-medium">Acciones</th>
                     </tr>
@@ -721,7 +737,7 @@ export default function AdministracionPage() {
                         <td className="py-3 font-medium text-slate-900">{user.name}</td>
                         <td className="py-3 text-slate-600">{user.email}</td>
                         <td className="py-3 text-slate-600">{user.role?.name || "—"}</td>
-                        <td className="py-3 text-slate-600">{user.tenant?.name || "—"}</td>
+                        <td className="py-3 text-slate-600">{user.branch?.name || "—"}</td>
                         <td className="py-3">
                           {user.active !== false ? (
                             <span className="text-emerald-600">Activo</span>
@@ -764,6 +780,82 @@ export default function AdministracionPage() {
                   </tbody>
                 </table>
               </div>
+            </section>
+          )}
+
+          {tab === "tienda" && can("admin.access") && (
+            <section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+              <h2 className="text-lg font-semibold text-slate-900">Tienda, pagos y avisos</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Estos datos se usan en el checkout y para avisar cuando entra un pedido.
+              </p>
+              <form
+                className="mt-5 grid gap-3 sm:grid-cols-2"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setSaving(true);
+                  const { error } = await saveStoreSettings(profile.tenant_id, storeSettings);
+                  setSaving(false);
+                  if (error) return flash("error", error.message);
+                  flash("success", "Datos de la tienda guardados.");
+                }}
+              >
+                <input
+                  placeholder="Banco"
+                  value={storeSettings.bank_name || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, bank_name: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Número de cuenta"
+                  value={storeSettings.bank_account || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, bank_account: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Nombre del titular"
+                  value={storeSettings.bank_holder || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, bank_holder: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+                />
+                <input
+                  placeholder="Correo para avisos"
+                  value={storeSettings.notify_email || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, notify_email: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="WhatsApp de avisos, ej. 502xxxxxxxx"
+                  value={storeSettings.notify_whatsapp || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, notify_whatsapp: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="API key de WhatsApp / CallMeBot"
+                  value={storeSettings.whatsapp_api_key || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, whatsapp_api_key: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Chat ID de Telegram"
+                  value={storeSettings.notify_telegram_chat || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, notify_telegram_chat: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <input
+                  placeholder="Token del bot de Telegram"
+                  value={storeSettings.telegram_bot_token || ""}
+                  onChange={(e) => setStoreSettings({ ...storeSettings, telegram_bot_token: e.target.value })}
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+                />
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2"
+                >
+                  {saving ? "Guardando..." : "Guardar datos de tienda"}
+                </button>
+              </form>
             </section>
           )}
         </>

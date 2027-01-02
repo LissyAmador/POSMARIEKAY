@@ -356,6 +356,28 @@ export async function getAdminUsers(tenantId) {
     return { data: users, error: null };
   }
 
+  const { data: listed, error: listError } = await supabase.rpc("admin_list_store_users");
+  if (!listError && Array.isArray(listed)) {
+    return {
+      data: listed
+        .filter((profile) => !tenantId || profile.tenant_id === tenantId)
+        .map((profile) => ({
+          id: profile.user_id,
+          name: profile.display_name,
+          email: profile.email,
+          tenant_id: profile.tenant_id,
+          branch_id: profile.branch_id,
+          role_id: profile.role_id,
+          active: profile.active,
+          profile,
+          role: profile.roles,
+          tenant: profile.tenants,
+          branch: profile.branches,
+        })),
+      error: null,
+    };
+  }
+
   const { data: profiles, error } = await supabase
     .from("users_profiles")
     .select("*, roles(*), tenants(*), branches(*)")
@@ -504,27 +526,56 @@ export async function saveAdminUser({
     return { error: null };
   }
 
-  const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-    email: email.trim().toLowerCase(),
-    password: password.trim(),
-    options: { data: { display_name: name.trim() } },
+  const { error } = await supabase.rpc("admin_create_store_user", {
+    p_name: name.trim(),
+    p_email: email.trim().toLowerCase(),
+    p_password: password.trim(),
+    p_branch_id: branchId,
+    p_role_id: roleId,
   });
+  return { error };
+}
 
-  if (signUpError) return { error: signUpError };
-  const userId = signUpData?.user?.id;
-  if (!userId) {
-    return { error: { message: "No se pudo crear el usuario en Auth." } };
+export async function getStoreSettings(tenantId) {
+  if (isDemoMode()) {
+    const store = getDemoStore();
+    return { data: store.store_settings || {}, error: null };
   }
+  const { data, error } = await supabase
+    .from("store_settings")
+    .select(
+      "tenant_id, bank_name, bank_account, bank_holder, notify_email, notify_whatsapp, notify_telegram_chat, telegram_bot_token, whatsapp_api_key, updated_at"
+    )
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  return { data: data || {}, error };
+}
 
-  return supabase.from("users_profiles").insert({
-    user_id: userId,
-    tenant_id: tenantId,
-    branch_id: branchId,
-    role_id: roleId,
-    role: roleSlug,
-    display_name: name.trim(),
-    active,
-  });
+export async function saveStoreSettings(tenantId, settings) {
+  if (isDemoMode()) {
+    updateDemoStore((store) => ({ ...store, store_settings: { ...settings, tenant_id: tenantId } }));
+    return { error: null };
+  }
+  const payload = {
+    bank_name: settings.bank_name || "",
+    bank_account: settings.bank_account || "",
+    bank_holder: settings.bank_holder || "",
+    notify_email: settings.notify_email || "",
+    notify_whatsapp: settings.notify_whatsapp || "",
+    notify_telegram_chat: settings.notify_telegram_chat || "",
+    telegram_bot_token: settings.telegram_bot_token || "",
+    whatsapp_api_key: settings.whatsapp_api_key || "",
+    updated_at: new Date().toISOString(),
+  };
+  const { data: existing } = await supabase
+    .from("store_settings")
+    .select("tenant_id")
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  const { error } = existing
+    ? await supabase.from("store_settings").update(payload).eq("tenant_id", tenantId)
+    : await supabase.from("store_settings").insert({ tenant_id: tenantId, ...payload });
+  return { error };
 }
 
 export async function deleteAdminUser(userId) {

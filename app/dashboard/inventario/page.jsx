@@ -15,6 +15,7 @@ import {
 } from "@/src/lib/pos-api";
 import { generateSku, generateBarcode } from "@/src/lib/product-codes";
 import { readProductImageAsDataUrl } from "@/src/lib/image-utils";
+import { getProductImages, MAX_PRODUCT_IMAGES } from "@/src/lib/product-images";
 import ProductImage from "@/src/components/ProductImage";
 import { useUserProfile } from "@/src/hooks/useUserProfile";
 import { useBranch } from "@/src/hooks/useBranchContext";
@@ -48,6 +49,7 @@ const emptyProduct = {
   cost: "",
   stock: "",
   image_url: "",
+  image_urls: [],
   attributes: {},
 };
 
@@ -153,6 +155,7 @@ export default function InventarioPage() {
       cost: String(product.cost),
       stock: String(product.stock),
       image_url: product.image_url || "",
+      image_urls: getProductImages(product),
       attributes: product.attributes || {},
     });
     setPreviewCodes({ sku: product.sku || "", barcode: product.barcode || "" });
@@ -192,7 +195,8 @@ export default function InventarioPage() {
       cost: parseFloat(form.cost) || 0,
       currency,
       attributes: form.attributes || {},
-      image_url: form.image_url || null,
+      image_url: (form.image_urls || [])[0] || form.image_url || null,
+      image_urls: form.image_urls || [],
     };
     const stock = parseInt(form.stock, 10) || 0;
 
@@ -220,7 +224,9 @@ export default function InventarioPage() {
     setMessage({ type: "", text: "" });
     try {
       const imageUrl = await readProductImageAsDataUrl(file);
-      const { error } = await updateProductImage(product.id, imageUrl);
+      const current = getProductImages(product);
+      const next = [...current, imageUrl].slice(0, MAX_PRODUCT_IMAGES);
+      const { error } = await updateProductImage(product.id, next[0], next);
       if (error) {
         setMessage({ type: "error", text: error.message });
       } else {
@@ -677,7 +683,7 @@ function ProductForm({
         <div className="sm:col-span-2">
           <label className="mb-1 block text-sm font-medium">Fotografía del producto</label>
           <div className="flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <ProductImage src={form.image_url} name={form.name} size="lg" />
+            <ProductImage src={(form.image_urls || [])[0] || form.image_url} name={form.name} size="lg" />
             <div className="min-w-[180px] flex-1">
               <input
                 type="file"
@@ -686,9 +692,17 @@ function ProductForm({
                   const file = event.target.files?.[0];
                   event.target.value = "";
                   if (!file) return;
+                  const current = form.image_urls || [];
+                  if (current.length >= MAX_PRODUCT_IMAGES) {
+                    window.alert("Máximo 5 fotos por producto.");
+                    return;
+                  }
                   try {
                     const imageUrl = await readProductImageAsDataUrl(file);
-                    setForm((prev) => ({ ...prev, image_url: imageUrl }));
+                    setForm((prev) => {
+                      const image_urls = [...(prev.image_urls || []), imageUrl].slice(0, MAX_PRODUCT_IMAGES);
+                      return { ...prev, image_urls, image_url: image_urls[0] || "" };
+                    });
                   } catch (error) {
                     window.alert(error.message);
                   }
@@ -696,17 +710,26 @@ function ProductForm({
                 className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700"
               />
               <p className="mt-1 text-xs text-slate-500">
-                Esta foto se verá en inventario, ventas y la tienda pública.
+                Puedes subir hasta 5 fotos. En la tienda se verán como vistas del producto.
               </p>
-              {form.image_url && (
-                <button
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, image_url: "" }))}
-                  className="mt-2 text-xs font-semibold text-red-600 hover:underline"
-                >
-                  Quitar foto
-                </button>
-              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(form.image_urls || []).map((src, index) => (
+                  <button
+                    key={`${src.slice(0, 24)}-${index}`}
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => {
+                        const image_urls = (prev.image_urls || []).filter((_, i) => i !== index);
+                        return { ...prev, image_urls, image_url: image_urls[0] || "" };
+                      })
+                    }
+                    className="relative"
+                    title="Quitar foto"
+                  >
+                    <ProductImage src={src} name={`${form.name} ${index + 1}`} size="sm" />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>

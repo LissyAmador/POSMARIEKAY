@@ -139,6 +139,20 @@ export async function getPublicCatalog(branchSlug) {
   return { data, error };
 }
 
+export async function getPublicCheckoutInfo() {
+  if (isDemoMode()) {
+    return {
+      data: { bank_name: "", bank_account: "", bank_holder: "", card_fee_rate: 0.05 },
+      error: null,
+    };
+  }
+
+  const { data, error } = await supabase.rpc("get_public_checkout_info", {
+    p_tenant_id: STORE_TENANT_ID,
+  });
+  return { data, error };
+}
+
 export async function createPublicOrder({
   branchId,
   customerName,
@@ -146,6 +160,12 @@ export async function createPublicOrder({
   customerAddress,
   notes,
   items,
+  paymentMethod,
+  department,
+  municipality,
+  shippingCost,
+  depositReference,
+  cardFee,
 }) {
   if (isDemoMode()) {
     const branch = demoBranches().find((item) => item.id === branchId);
@@ -182,6 +202,8 @@ export async function createPublicOrder({
       return store;
     });
 
+    const shipping = Number(shippingCost) || 0;
+    const fee = paymentMethod === "tarjeta" ? Number(cardFee) || 0 : 0;
     const order = {
       id: uuid(),
       tenant_id: STORE_TENANT_ID,
@@ -192,13 +214,20 @@ export async function createPublicOrder({
       notes: notes?.trim() || "",
       tracking_number: "",
       packing_photo: "",
+      payment_method: paymentMethod || "deposito",
+      department: department || "",
+      municipality: municipality || "",
+      shipping_cost: shipping,
+      shipping_carrier: "Forza Delivery Express",
+      deposit_reference: depositReference || "",
+      card_fee: fee,
       status: "pendiente",
-      total,
+      total: total + shipping + fee,
       created_at: new Date().toISOString(),
       items: orderItems,
     };
     writeDemoOrders([order, ...readDemoOrders()]);
-    return { data: { order_id: order.id, total, status: "pendiente" }, error: null };
+    return { data: { order_id: order.id, total: order.total, status: "pendiente" }, error: null };
   }
 
   const { data, error } = await supabase.rpc("create_public_order", {
@@ -209,7 +238,29 @@ export async function createPublicOrder({
     p_notes: notes || "",
     p_items: items,
     p_branch_id: branchId,
+    p_payment_method: paymentMethod || "deposito",
+    p_department: department || "",
+    p_municipality: municipality || "",
+    p_shipping_cost: Number(shippingCost) || 0,
+    p_deposit_reference: depositReference || "",
+    p_card_fee: Number(cardFee) || 0,
   });
+
+  if (!error && data?.order_id) {
+    try {
+      await fetch("/api/notify-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: data.order_id,
+          phone: customerPhone,
+        }),
+      });
+    } catch {
+      // El pedido ya quedó guardado aunque falle el aviso externo.
+    }
+  }
+
   return { data, error };
 }
 

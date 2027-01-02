@@ -6,9 +6,12 @@ import {
   createPublicOrder,
   formatStorePrice,
   getPublicCatalog,
+  getPublicCheckoutInfo,
   getPublicOrderStatus,
 } from "@/src/lib/public-store-api";
-import { formatAttributesSummary } from "@/src/lib/category-attributes";
+import { formatAttributesSummary, CARD_FEE_RATE } from "@/src/lib/category-attributes";
+import { getProductImages } from "@/src/lib/product-images";
+import { calcCardFee, getForzaQuote, GUATEMALA_DEPARTMENTS } from "@/src/lib/shipping";
 
 function cartKey(branchSlug) {
   return `pos-public-cart-${branchSlug || "tienda"}`;
@@ -70,7 +73,19 @@ export default function PublicStore({ branchSlug }) {
     phone: "",
     address: "",
     notes: "",
+    department: "",
+    municipality: "",
+    paymentMethod: "deposito",
+    depositReference: "",
   });
+  const [checkoutInfo, setCheckoutInfo] = useState({
+    bank_name: "",
+    bank_account: "",
+    bank_holder: "",
+    card_fee_rate: CARD_FEE_RATE,
+  });
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [activeImage, setActiveImage] = useState(0);
   const [trackingOpen, setTrackingOpen] = useState(false);
   const [trackingForm, setTrackingForm] = useState({ orderId: "", phone: "" });
   const [trackingResult, setTrackingResult] = useState(null);
@@ -122,6 +137,9 @@ export default function PublicStore({ branchSlug }) {
     (sum, item) => sum + Number(item.price || 0) * item.quantity,
     0
   );
+  const shippingQuote = getForzaQuote(form.department);
+  const cardFee = form.paymentMethod === "tarjeta" ? calcCardFee(cartTotal, checkoutInfo.card_fee_rate) : 0;
+  const orderTotal = cartTotal + (shippingQuote.cost || 0) + cardFee;
   const hasUnpriced = cart.some((item) => Number(item.price) <= 0);
 
   function addToCart(product) {
@@ -165,6 +183,8 @@ export default function PublicStore({ branchSlug }) {
     event.preventDefault();
     setSubmitting(true);
     setError("");
+    const quote = getForzaQuote(form.department);
+    const fee = form.paymentMethod === "tarjeta" ? calcCardFee(cartTotal, checkoutInfo.card_fee_rate) : 0;
     const { data, error: orderError } = await createPublicOrder({
       branchId: catalog.branch?.id,
       customerName: form.name,
@@ -172,6 +192,12 @@ export default function PublicStore({ branchSlug }) {
       customerAddress: form.address,
       notes: form.notes,
       items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+      paymentMethod: form.paymentMethod,
+      department: form.department,
+      municipality: form.municipality,
+      shippingCost: quote.cost,
+      depositReference: form.depositReference,
+      cardFee: fee,
     });
     setSubmitting(false);
     if (orderError) {
@@ -373,13 +399,22 @@ export default function PublicStore({ branchSlug }) {
                 className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200"
               >
                 <div className="relative flex aspect-square items-center justify-center bg-indigo-50">
-                  {product.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      className="h-full w-full object-cover"
-                    />
+                  {getProductImages(product)[0] ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProduct(product);
+                        setActiveImage(0);
+                      }}
+                      className="h-full w-full"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getProductImages(product)[0]}
+                        alt={product.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
                   ) : (
                     <span className="text-4xl font-bold text-indigo-400">
                       {productInitial(product.name)}
@@ -508,9 +543,11 @@ export default function PublicStore({ branchSlug }) {
               <button
                 type="button"
                 disabled={cart.length === 0}
-                onClick={() => {
+                onClick={async () => {
                   setCartOpen(false);
                   setCheckoutOpen(true);
+                  const { data } = await getPublicCheckoutInfo();
+                  if (data) setCheckoutInfo((current) => ({ ...current, ...data }));
                 }}
                 className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:bg-slate-300"
               >
@@ -521,15 +558,73 @@ export default function PublicStore({ branchSlug }) {
         </div>
       )}
 
+      {selectedProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+                  {selectedProduct.category_name}
+                </p>
+                <h2 className="text-xl font-bold text-slate-900">{selectedProduct.name}</h2>
+              </div>
+              <button type="button" onClick={() => setSelectedProduct(null)} className="text-sm text-slate-500">
+                Cerrar
+              </button>
+            </div>
+            <div className="mt-4 overflow-hidden rounded-2xl bg-indigo-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={getProductImages(selectedProduct)[activeImage]}
+                alt={selectedProduct.name}
+                className="h-72 w-full object-contain"
+              />
+            </div>
+            <div className="mt-3 flex gap-2 overflow-x-auto">
+              {getProductImages(selectedProduct).map((src, index) => (
+                <button
+                  key={`${selectedProduct.id}-${index}`}
+                  type="button"
+                  onClick={() => setActiveImage(index)}
+                  className={`h-16 w-16 overflow-hidden rounded-xl ring-2 ${
+                    activeImage === index ? "ring-indigo-600" : "ring-transparent"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-slate-500">
+              {formatAttributesSummary(selectedProduct.category_name, selectedProduct.attributes)}
+            </p>
+            <p className="mt-2 text-lg font-bold text-indigo-700">
+              {formatStorePrice(selectedProduct.price)}
+            </p>
+            <button
+              type="button"
+              disabled={selectedProduct.stock <= 0}
+              onClick={() => {
+                addToCart(selectedProduct);
+                setSelectedProduct(null);
+              }}
+              className="mt-4 w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white disabled:bg-slate-300"
+            >
+              Agregar al carrito
+            </button>
+          </div>
+        </div>
+      )}
+
       {checkoutOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center">
           <form
             onSubmit={submitOrder}
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
           >
             <h2 className="text-xl font-bold">Confirmar compra</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Déjanos tus datos y te contactamos para cerrar el pedido.
+              Elige departamento, pago y datos de entrega. El envío va por Forza.
             </p>
             <div className="mt-4 space-y-3">
               <input
@@ -546,12 +641,79 @@ export default function PublicStore({ branchSlug }) {
                 placeholder="Teléfono"
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
               />
+              <select
+                required
+                value={form.department}
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
+              >
+                <option value="">Departamento de envío</option>
+                {GUATEMALA_DEPARTMENTS.map((department) => (
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
+                ))}
+              </select>
               <input
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Dirección o zona de entrega"
+                value={form.municipality}
+                onChange={(e) => setForm({ ...form, municipality: e.target.value })}
+                placeholder="Municipio"
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
               />
+              <input
+                required
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Dirección exacta de entrega"
+                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, paymentMethod: "deposito" })}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
+                    form.paymentMethod === "deposito"
+                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                      : "border-slate-200"
+                  }`}
+                >
+                  Depósito
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, paymentMethod: "tarjeta" })}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
+                    form.paymentMethod === "tarjeta"
+                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                      : "border-slate-200"
+                  }`}
+                >
+                  Tarjeta
+                </button>
+              </div>
+              {form.paymentMethod === "deposito" && (
+                <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                  <p className="font-semibold text-slate-800">Datos para depósito</p>
+                  <p>{checkoutInfo.bank_name || "Configura el banco en Administración"}</p>
+                  <p>{checkoutInfo.bank_account || "Cuenta pendiente de configurar"}</p>
+                  <p>{checkoutInfo.bank_holder || ""}</p>
+                  <input
+                    value={form.depositReference}
+                    onChange={(e) => setForm({ ...form, depositReference: e.target.value })}
+                    placeholder="Número de boleta o referencia"
+                    className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+              {form.department && (
+                <p className="text-xs text-slate-500">
+                  Forza {shippingQuote.zone}: {formatStorePrice(shippingQuote.cost)} · {shippingQuote.eta}
+                </p>
+              )}
+              <p className="text-sm font-semibold text-indigo-700">
+                Total con envío: {formatStorePrice(orderTotal)}
+                {cardFee > 0 ? ` (incluye recargo de tarjeta ${formatStorePrice(cardFee)})` : ""}
+              </p>
               <textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}

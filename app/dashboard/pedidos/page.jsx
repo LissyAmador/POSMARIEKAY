@@ -156,6 +156,21 @@ export default function PedidosPage() {
                     {order.customer_address && (
                       <p className="text-sm text-slate-500">{order.customer_address}</p>
                     )}
+                    {(order.department || order.payment_method) && (
+                      <p className="text-sm text-slate-500">
+                        {order.department ? `${order.department}` : ""}
+                        {order.municipality ? ` · ${order.municipality}` : ""}
+                        {order.payment_method
+                          ? ` · ${order.payment_method === "tarjeta" ? "Tarjeta" : "Depósito"}`
+                          : ""}
+                        {order.shipping_cost
+                          ? ` · Forza Q${Number(order.shipping_cost).toFixed(2)}`
+                          : ""}
+                      </p>
+                    )}
+                    {order.deposit_reference && (
+                      <p className="text-xs text-slate-400">Boleta: {order.deposit_reference}</p>
+                    )}
                     <p className="mt-1 text-xs text-slate-400">
                       Folio: {order.id}
                     </p>

@@ -39,6 +39,52 @@ export const CATEGORY_ATTRIBUTE_SCHEMAS = {
       required: true,
     },
   ],
+  ZAPATOS: [
+    {
+      key: "talla",
+      label: "Talla",
+      type: "select",
+      options: ["28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45"],
+      required: true,
+    },
+    { key: "liga", label: "Liga", type: "text" },
+    { key: "color", label: "Color", type: "text" },
+    {
+      key: "genero",
+      label: "Género",
+      type: "select",
+      options: ["Hombre", "Mujer", "Niño", "Niña", "Unisex"],
+    },
+  ],
+  CAMISOLAS: [
+    {
+      key: "talla",
+      label: "Talla",
+      type: "select",
+      options: ["XS", "S", "M", "L", "XL", "XXL"],
+      required: true,
+    },
+    { key: "liga", label: "Liga", type: "text", required: true },
+    {
+      key: "manga",
+      label: "Manga",
+      type: "select",
+      options: ["Corta", "Larga"],
+      required: true,
+    },
+    { key: "color", label: "Color", type: "text" },
+  ],
+  PELOTAS: [
+    {
+      key: "deporte",
+      label: "Deporte",
+      type: "select",
+      options: ["Fútbol", "Baloncesto", "Voleibol", "Béisbol", "Otro"],
+      required: true,
+    },
+    { key: "talla", label: "Talla / número", type: "text" },
+    { key: "liga", label: "Liga", type: "text" },
+  ],
 };
 
 export const CARD_FEE_RATE = 0.05;

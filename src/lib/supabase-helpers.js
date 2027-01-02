@@ -3,16 +3,34 @@ import { ALL_PERMISSION_KEYS } from "./permissions";
 const LEGACY_ROLE_PERMISSIONS = {
   admin_org: ALL_PERMISSION_KEYS.filter((k) => k !== "admin.organizaciones"),
   contabilidad: ["caja.gestionar", "reportes.ver", "recibos.gestionar"],
-  vendedor: ["pos.vender", "reportes.ver"],
+  vendedor: [
+    "pos.vender",
+    "inventario.gestionar",
+    "caja.gestionar",
+    "creditos.gestionar",
+    "recibos.gestionar",
+    "reportes.ver",
+    "intercambios.gestionar",
+  ],
 };
 
 export function resolveRoleFromDb(profile) {
   const roleRow = profile?.roles;
   if (roleRow) {
-    const perms = Array.isArray(roleRow.permissions)
-      ? roleRow.permissions
-      : JSON.parse(roleRow.permissions || "[]");
-    const permissions = perms.includes("*") ? ALL_PERMISSION_KEYS : perms;
+    let perms = [];
+    try {
+      perms = Array.isArray(roleRow.permissions)
+        ? roleRow.permissions
+        : JSON.parse(roleRow.permissions || "[]");
+    } catch {
+      perms = [];
+    }
+    const fallback = LEGACY_ROLE_PERMISSIONS[roleRow.slug] || [];
+    const permissions = perms.includes("*")
+      ? ALL_PERMISSION_KEYS
+      : perms.length
+        ? perms
+        : fallback;
     return {
       id: roleRow.id,
       slug: roleRow.slug,
@@ -66,4 +84,4 @@ export function mapSupabaseProducts(data) {
 
 /** Columnas necesarias para listados POS/Inventario, incluida la foto del producto. */
 export const PRODUCT_LIST_SELECT =
-  "id, tenant_id, name, sku, barcode, price, cost, currency, category_id, presentation_id, image_url, attributes, categories(name), presentations(name), inventory!inner(stock, branch_id)";
+  "id, tenant_id, name, sku, barcode, price, cost, currency, category_id, presentation_id, image_url, image_urls, attributes, categories(name), presentations(name), inventory!inner(stock, branch_id)";

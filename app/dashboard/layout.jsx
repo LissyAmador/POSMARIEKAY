@@ -38,6 +38,7 @@ export default function DashboardLayout({ children }) {
 
   useEffect(() => {
     if (!profile || loading) return;
+    if (!Array.isArray(profile.permissions)) return;
     const required = ROUTE_PERMISSIONS[pathname];
     if (required && !can(required)) {
       router.replace("/dashboard");

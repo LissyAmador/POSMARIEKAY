@@ -101,7 +101,7 @@ async function applySqlWithPg() {
   const client = new pg.Client({ connectionString, ssl: { rejectUnauthorized: false } });
   await client.connect();
 
-  const files = ["schema.sql", "extensions.sql", "seed-sandy.sql", "seed-users.sql", "fix-auth-users.sql", "public-store.sql", "public-store-tracking.sql", "public-store-branches.sql", "branch-logo-and-catalog.sql"];
+  const files = ["schema.sql", "extensions.sql", "seed-sandy.sql", "seed-users.sql", "fix-auth-users.sql", "public-store.sql", "public-store-tracking.sql", "public-store-branches.sql", "branch-logo-and-catalog.sql", "store-growth.sql"];
   for (const file of files) {
     console.log(`Ejecutando ${file}...`);
     const sql = readSql(file);
